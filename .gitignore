@@ -1,0 +1,14 @@
+.DS_Store
+.smart-venv/
+__pycache__/
+*.py[cod]
+发行包/
+build/
+dist/
+*.dmg
+*.log
+.video-merge-*/
+.env
+.env.*
+test_smart.py
+macos/StudioIcon.svg

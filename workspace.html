@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>接片 / 剪片 · 本地视频工具</title>
+<style>
+:root{color-scheme:dark;--accent:#d5f17c;--muted:#a2ac95;--line:#3a4034}
+*{box-sizing:border-box}
+body{margin:0;background:#161915;color:#ecefdf;font:15px/1.6 'Avenir Next','PingFang SC',sans-serif}
+.workspace{max-width:1160px;margin:auto;padding:40px 24px}
+header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:28px;padding-bottom:24px;border-bottom:1px solid var(--line)}
+.eyebrow{font-size:11px;letter-spacing:3px;color:var(--accent)}
+.tabs{display:flex;align-items:center;gap:16px;margin:8px 0 14px}
+.tab{font:34px 'Songti SC',serif;cursor:pointer;color:var(--muted);border:0;border-bottom:2px solid transparent;background:transparent;padding:4px 0 8px;transition:color .15s,border-color .15s}
+.tab:hover{color:#ecefdf}
+.tab[aria-selected="true"]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab-separator{font:30px 'Songti SC',serif;color:var(--line);user-select:none}
+.tab:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+[role="tabpanel"][hidden]{display:none}
+@media(max-width:800px){.workspace{padding:24px 16px}}
+</style>
+</head>
+<body><main class="workspace">
+<header><div>
+<nav class="tabs" role="tablist" aria-label="视频工具功能">
+<button class="tab" id="tab-merge" role="tab" aria-selected="true" aria-controls="panel-merge" tabindex="0">接片</button>
+<span class="tab-separator" aria-hidden="true">/</span>
+<button class="tab" id="tab-trim" role="tab" aria-selected="false" aria-controls="panel-trim" tabindex="-1">剪片</button>
+</nav>
+</div></header>
+<section id="panel-merge" role="tabpanel" aria-labelledby="tab-merge"></section>
+<section id="panel-trim" role="tabpanel" aria-labelledby="tab-trim" hidden></section>
+</main>
+__PANELS__
+<script>
+const names=['merge','trim'];
+function selectTab(name,focus=false){
+    if(!names.includes(name))name='merge';
+    for(const key of names){
+        const selected=key===name,tab=document.getElementById('tab-'+key),panel=document.getElementById('panel-'+key);
+        tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;panel.hidden=!selected;
+        if(!selected)panel.shadowRoot?.querySelectorAll('video').forEach(video=>video.pause());
+        if(selected&&focus)tab.focus();
+    }
+    history.replaceState(null,'','#'+name);
+}
+for(const name of names){
+    const tab=document.getElementById('tab-'+name);
+    tab.addEventListener('click',()=>selectTab(name));
+    tab.addEventListener('keydown',event=>{
+        if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
+        event.preventDefault();
+        selectTab(event.key==='Home'?'merge':event.key==='End'?'trim':name==='merge'?'trim':'merge',true);
+    });
+}
+window.addEventListener('hashchange',()=>selectTab(location.hash.slice(1)));
+selectTab(location.hash.slice(1)||'__INITIAL_TAB__');
+</script>
+</body></html>
