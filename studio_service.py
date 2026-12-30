@@ -22,10 +22,5 @@ if __name__ == '__main__':
         app.SMART_PYTHON=Path(sys.executable)
         app.SMART_COMMAND=[sys.executable,'--worker']
         server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler)
-        url=f'http://127.0.0.1:{server.server_port}/'
-        print(url,flush=True)
-        if sys.argv[1:] == ['--browser']:
-            import webbrowser
-            print('R-cut 网页版已启动。使用期间请保留此窗口，导出完成后关闭窗口即可停止服务。',flush=True)
-            webbrowser.open(url)
+        print(f'http://127.0.0.1:{server.server_port}/',flush=True)
         server.serve_forever()

@@ -59,10 +59,8 @@ jobs:
           if ($env:RCUT_VERSION -eq "1.1.1" -and $bytes -ge 208703244) { throw "No size reduction" }
           $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
           if ($p.ExitCode) { throw "Installer failed: $($p.ExitCode)" }
-          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'R-cut 网页版.lnk'
-          if (!(Test-Path $link)) { throw 'Browser shortcut missing' }
-          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
-          if ($shortcut.Arguments -ne '--browser' -or $shortcut.TargetPath -ne (Join-Path $dest 'service\studio-service.exe')) { throw 'Invalid browser shortcut' }
+          $installed = (Get-ChildItem $dest -Recurse -File | Measure-Object Length -Sum).Sum
+          Write-Host "Installed Windows bytes: $installed"
           python .github/smoke.py $dest
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -Type Directory packages

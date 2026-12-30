@@ -1,4 +1,4 @@
-﻿[Setup]
+[Setup]
 AppId=LeonRiki.R-cut
 AppName=R-cut
 AppVersion={#Version}
@@ -17,6 +17,5 @@ WizardStyle=modern
 Source: "..\dist\app\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 [Icons]
 Name: "{userprograms}\R-cut"; Filename: "{app}\R-cut.exe"
-Name: "{userprograms}\R-cut 网页版"; Filename: "{app}\service\studio-service.exe"; Parameters: "--browser"; WorkingDir: "{app}"; IconFilename: "{app}\R-cut.exe"
 [Run]
 Filename: "{app}\R-cut.exe"; Flags: postinstall nowait skipifsilent; Description: "Launch R-cut"
