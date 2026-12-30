@@ -35,7 +35,7 @@ Windows 安装后可从开始菜单选择「R-cut」打开独立窗口，或选�
 | 系统 | 启动 | 安装智能裁剪 |
 | --- | --- | --- |
 | macOS | `启动工具.command` | `安装智能裁剪.command` |
-| Windows（需 Python Launcher） | `start.bat` | `install-smart.bat` |
+| Windows（需 Python Launcher） | `win启动工具.bat` | `install-smart.bat` |
 
 源码启动期间请保持终端窗口打开。修改后台代码后需关闭旧启动窗口并重新启动，仅刷新页面不会更新后台。
 
