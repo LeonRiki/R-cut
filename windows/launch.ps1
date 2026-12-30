@@ -32,8 +32,18 @@ if (!(Test-Python $python)) {
         [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         try {
             Invoke-WebRequest -UseBasicParsing 'https://api.nuget.org/v3-flatcontainer/python/3.12.10/python.3.12.10.nupkg' -OutFile $archive
-            if ((Get-FileHash $archive).Hash -ne '0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8') { throw 'Python checksum mismatch' }
-            Expand-Archive -LiteralPath $archive -DestinationPath "$local/python" -Force
+            $sha = [Security.Cryptography.SHA256]::Create()
+            try { $digest = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($archive))).Replace('-', '') }
+            finally { $sha.Dispose() }
+            if ($digest -ne '0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8') { throw 'Python checksum mismatch' }
+            Add-Type -AssemblyName System.IO.Compression.FileSystem
+            $stage = Join-Path $local ([Guid]::NewGuid().ToString())
+            try {
+                [IO.Compression.ZipFile]::ExtractToDirectory($archive, $stage)
+                if (!(Test-Python "$stage/tools/python.exe")) { throw 'Python cannot start' }
+                if (Test-Path "$local/python") { Remove-Item "$local/python" -Recurse -Force }
+                Move-Item $stage "$local/python"
+            } finally { Remove-Item $stage -Force -Recurse -ErrorAction SilentlyContinue }
         } finally { Remove-Item $archive -Force -ErrorAction SilentlyContinue }
         if (!(Test-Python $python)) { throw 'Python cannot start' }
     }
