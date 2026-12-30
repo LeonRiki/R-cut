@@ -1,4 +1,4 @@
-param([switch]$CheckOnly)
+param([switch]$CheckOnly, [switch]$LocalPythonOnly)
 $ErrorActionPreference = 'Stop'
 Set-Location "$PSScriptRoot/.."
 $env:PYTHONUTF8 = '1'
@@ -12,6 +12,7 @@ function Test-Python([string]$exe) {
 if (!(Test-Python $python)) {
     $found = $null
     foreach ($cmd in @('python.exe','python3.exe','py.exe')) {
+        if ($LocalPythonOnly) { break }
         $entry = Get-Command $cmd -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
         if (!$entry -or $entry.Source -like '*\WindowsApps\*') { continue }
         if ($cmd -eq 'py.exe') {

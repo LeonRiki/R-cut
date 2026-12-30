@@ -16,8 +16,8 @@ jobs:
         run: |
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
           $launcher = (Get-Item './win启动工具.bat').FullName
-          & $launcher -CheckOnly
-          if ($LASTEXITCODE) { throw "First run failed" }
+          & $launcher -CheckOnly -LocalPythonOnly
+          if ($LASTEXITCODE -or !(Test-Path .rcut-runtime/python/tools/python.exe)) { throw "First run failed" }
           $env:HTTPS_PROXY = 'http://127.0.0.1:1'
           $env:PIP_NO_INDEX = '1'
           & $launcher -CheckOnly
