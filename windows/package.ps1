@@ -17,6 +17,6 @@ Copy-Item build/ffmpeg-9.1-full_build/LICENSE* dist/app
 nuget install Microsoft.Web.WebView2 -Version 1.0.4191.47 -OutputDirectory build -ExcludeVersion -NonInteractive
 $wv = 'build/Microsoft.Web.WebView2'
 Copy-Item "$wv/lib/net462/Microsoft.Web.WebView2.Core.dll","$wv/lib/net462/Microsoft.Web.WebView2.WinForms.dll","$wv/runtimes/win-x64/native/WebView2Loader.dll" dist/app
-Copy-Item "$wv/LICENSE*" dist/app -ErrorAction SilentlyContinue
-& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /target:winexe /platform:x64 /codepage:65001 /win32icon:build/studio.ico /out:dist/app/R-cut.exe /reference:dist/app/Microsoft.Web.WebView2.Core.dll /reference:dist/app/Microsoft.Web.WebView2.WinForms.dll windows/Studio.cs
-& "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" "/DVersion=$Version" windows/setup.iss
+Copy-Item "$wv/LICENSE.txt" dist/app/WebView2-LICENSE.txt
+& "$env:WINDIR/Microsoft.NET/Framework64/v4.0.30319/csc.exe" /target:winexe /platform:x64 /codepage:65001 /win32icon:build\studio.ico /out:dist\app\R-cut.exe /reference:dist\app\Microsoft.Web.WebView2.Core.dll /reference:dist\app\Microsoft.Web.WebView2.WinForms.dll "$PSScriptRoot\Studio.cs"
+& "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" "/DVersion=$Version" "$PSScriptRoot\setup.iss"
