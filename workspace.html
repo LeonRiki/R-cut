@@ -35,6 +35,16 @@ header{display:flex;align-items:center;justify-content:space-between;gap:20px;ma
 __PANELS__
 <script>
 const names=['merge','trim'];
+fetch('/encoders',{method:'POST',headers:{'X-Token':'__TOKEN__'},body:'{}'})
+    .then(response=>response.json()).then(items=>{
+        if(!Array.isArray(items))return;
+        for(const name of names){
+            const select=document.getElementById('panel-'+name).shadowRoot.getElementById('codec');
+            const current=select.value;
+            select.replaceChildren(...items.map(([value,label])=>new Option(label,value)));
+            select.value=current;
+        }
+    }).catch(()=>{});
 function selectTab(name,focus=false){
     if(!names.includes(name))name='merge';
     for(const key of names){

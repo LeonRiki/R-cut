@@ -1,6 +1,6 @@
 # 接片 / 剪片
 
-在本机完成图片与视频拼接、视频片段删除的轻量工具。支持独立 Mac 应用，也可从源码启动浏览器界面。视频不会上传到服务器。
+在本机完成图片与视频拼接、视频片段删除的轻量工具。支持 macOS 和 Windows 独立应用，也可从源码启动浏览器界面。视频不会上传到服务器。
 
 ![应用图标](macos/StudioIcon.png)
 
@@ -15,27 +15,25 @@
 
 ## 安装与启动
 
-### Mac 应用
+### 桌面应用
 
-当前打包版本为 **1.0.1**，适用于 **Apple Silicon（M 系列）、macOS 15 及以上**。尚未提供 Intel Mac 或 Windows 安装包。
+从 [Release](https://github.com/LeonRiki/R-cut/releases/latest) 下载对应安装包。两版均内置 Python、FFmpeg、ffprobe 和智能裁剪组件。
 
-从 [Release](https://github.com/LeonRiki/R-cut/releases/latest) 下载 DMG 安装包，将「接片剪片.app」拖到 Applications，然后从“应用程序”打开。
+| 系统 | 安装方式 |
+| --- | --- |
+| macOS 15 及以上，Apple Silicon | 打开 DMG，将「接片剪片」拖入应用程序。使用 WKWebView，应用采用临时签名，未公证。 |
+| Windows 10/11 x64 | 运行 EXE，按提示安装。需要 .NET Framework 4.8 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名。 |
 
-应用用 WKWebView 显示独立窗口，包含 Python 运行时、FFmpeg、ffprobe 和智能裁剪依赖，不需另外安装这些组件。应用内处理服务仅监听本机回环地址。关闭应用会停止处理服务；请等待导出完成再退出。
-
-当前安装包采用本地临时签名，未做 Apple 公证，首次打开可能被系统拦截。
+关闭应用会停止本地处理服务，请等待导出完成再退出。
 
 ### 源码启动
 
-需要 macOS、Python 3、FFmpeg（包含 ffprobe）。默认会查找 PATH 中的 FFmpeg，或使用 Homebrew 的安装位置。
+需要 Python 3.12 或 3.13，以及 PATH 中的 FFmpeg 和 ffprobe。建议使用带 libx264、libx265 的版本。首次使用智能裁剪时，安装脚本会联网创建独立的 `.smart-venv` 环境。
 
-双击根目录的 `启动工具.command`，或在项目根目录执行：
-
-```sh
-./启动工具.command
-```
-
-智能裁剪还需要独立环境。首次安装或迁移电脑后，双击 `安装智能裁剪.command`。此脚本需要 Python 3.12/3.13 和网络，依赖装在项目的 `.smart-venv`，不修改系统 Python。其他模式不依赖此环境。
+| 系统 | 启动 | 安装智能裁剪 |
+| --- | --- | --- |
+| macOS | `启动工具.command` | `安装智能裁剪.command` |
+| Windows（需 Python Launcher） | `start.bat` | `install-smart.bat` |
 
 源码启动期间请保持终端窗口打开。修改后台代码后需关闭旧启动窗口并重新启动，仅刷新页面不会更新后台。
 
@@ -76,7 +74,7 @@
 
 ### 参数与输出
 
-- 完整重编码支持 H.264 / H.265 Mac 硬件编码，以及 H.264 软件编码。智能模式的局部重编码使用其独立引擎。
+- 接片和完整重编码分别检测 H.264、H.265。自动模式优先使用通过试编码的 Apple VideoToolbox 或 NVIDIA NVENC、Intel QSV、AMD AMF。目标规格试编码失败时改用同格式软件编码。可以手动指定可用编码器。智能模式的局部重编码使用其独立引擎。
 - “跟随原码率”使用视频轨平均码率作为编码目标，不是包含音频的文件总码率；合并时跟随首个视频。读不到码率或只有图片时需自定义。
 - 参数保持不变仍可能重新编码；实际输出平均码率不保证与原片相等。复制模式重新封装后，平均码率和文件大小也可能变化。
 - 只有完整重编码模式会将变帧率视频统一到指定帧率。
@@ -95,7 +93,9 @@
 | `index.html` / `trim.html` | 两个功能面板 |
 | `smart_worker.py` | 独立智能裁剪进程与时间边界适配 |
 | `启动工具.command` / `安装智能裁剪.command` | 源码启动与依赖安装入口 |
-| `mac_service.py` | Mac 包内服务入口 |
+| `studio_service.py` | 桌面应用服务入口 |
+| `encoders.py` | 硬件试编码与自动选择 |
+| `windows/` | WebView2 窗口、文件选择与安装包构建 |
 | `macos/Studio.m` | Cocoa / WKWebView 应用窗口 |
 | `macos/package.py` | Mac 应用及 DMG 构建 |
 | `macos/StudioIcon.png` / `macos/StudioIcon.icns` | 文档图标与应用图标资源 |
@@ -103,16 +103,9 @@
 
 ## 构建
 
-Mac 打包需要 Apple Silicon Mac、Xcode Command Line Tools、FFmpeg 和智能依赖环境：
+推送 `v主版本.次版本.修订号` 标签后，GitHub Actions 并行构建 Mac ARM64 和 Windows x64 安装包。流程会挂载 DMG、静默安装 EXE，分别验证包内服务、接片、完整重编码、智能裁剪和成片解码。两端通过后发布至同一个 Release。手动运行分支工作流仅生成构建产物。
 
-```sh
-.smart-venv/bin/python -m pip install pyinstaller
-.smart-venv/bin/python macos/package.py
-```
-
-脚本构建原生窗口，冻结 Python 服务，收集 FFmpeg 动态库及许可证，临时签名后生成 `发行包/接片剪片-1.0.1-arm64.dmg`。同名产物已存在时，先移走旧文件或修改脚本中的版本与输出名称。
-
-已有验证包括智能裁剪测试，以及安装包内组件的视频合并、智能裁剪和成片解码。浏览器 / WKWebView 交互与各类实际视频的兼容性不等同于这些后台检查，需另外验证。
+本地打包前先安装智能裁剪依赖和 PyInstaller。Mac 使用 Xcode Command Line Tools 和 Homebrew FFmpeg，在项目根目录运行 `.smart-venv/bin/python macos/package.py`。Windows 在已激活的虚拟环境中使用 PowerShell 7 运行 `./windows/package.ps1`，需要 Pillow、NuGet、7-Zip、.NET Framework 和 Inno Setup 6。
 
 ## 第三方依赖与许可
 

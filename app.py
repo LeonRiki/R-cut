@@ -1,21 +1,29 @@
 #!/usr/bin/env python3
+import sys, encoders
 import json, os, secrets, shutil, subprocess, tempfile, threading, time, webbrowser, math, mimetypes, bisect, re
 from urllib.parse import urlparse, parse_qs
 from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '2026-09-30-smart1'
-SMART_PYTHON = ROOT / '.smart-venv/bin/python'
+VERSION = '1.1.0'
+SMART_PYTHON = ROOT / '.smart-venv' / ('Scripts/python.exe' if os.name=='nt' else 'bin/python')
 SMART_COMMAND = [str(SMART_PYTHON), '-u', str(ROOT/'smart_worker.py')]
 TOKEN = secrets.token_urlsafe(24)
-FF = shutil.which('ffmpeg') or '/opt/homebrew/bin/ffmpeg'
-PROBE = str(Path(FF).with_name('ffprobe'))
+FF = shutil.which('ffmpeg') or ('ffmpeg.exe' if os.name=='nt' else '/opt/homebrew/bin/ffmpeg')
+PROBE = str(Path(FF).with_name('ffprobe.exe' if os.name=='nt' else 'ffprobe'))
 state = dict(running=False, progress=0, message='准备就绪', output='')
 lock = threading.Lock()
 cancel = threading.Event()
 media = {}
 plans = {}
+
+def publish_output(source, target):
+    # Windows rename never replaces an existing destination, including on exFAT.
+    if os.name == 'nt':
+        os.rename(source, target)
+    else:
+        os.link(source, target)
 
 def log_error(log):
     try:
@@ -30,7 +38,7 @@ def workspace_page(initial_tab='merge'):
     """Mount existing editors once, with isolated styles and element IDs."""
     panels=[]
     for name,filename in [('merge','index.html'),('trim','trim.html')]:
-        source=(ROOT/filename).read_text()
+        source=(ROOT/filename).read_text(encoding='utf-8')
         css=re.search(r'<style>(.*?)</style>',source,re.S).group(1)
         css=css.replace(':root',':host').replace('body{',':host{')
         main=re.search(r'<main>(.*?)</main>',source,re.S).group(1)
@@ -43,11 +51,11 @@ def workspace_page(initial_tab='merge'):
         script=script.replace('document.addEventListener(', 'root.addEventListener(')
         encoded=json.dumps(markup,ensure_ascii=False).replace('</','<\\/')
         panels.append(f'<script>(()=>{{const root=document.getElementById("panel-{name}").attachShadow({{mode:"open"}});root.innerHTML={encoded};\n{script}\n}})();</script>')
-    return (ROOT/'workspace.html').read_text().replace('__PANELS__','\n'.join(panels)).replace('__TOKEN__',TOKEN).replace('__INITIAL_TAB__',initial_tab)
+    return (ROOT/'workspace.html').read_text(encoding='utf-8').replace('__PANELS__','\n'.join(panels)).replace('__TOKEN__',TOKEN).replace('__INITIAL_TAB__',initial_tab)
 
 def smart_unavailable(source):
     if not SMART_PYTHON.is_file():
-        return '智能裁剪组件未安装，请双击「安装智能裁剪.command」'
+        return '请先运行 install-smart.bat' if os.name=='nt' else '请先运行安装智能裁剪.command'
     if Path(source['path']).suffix.lower() != '.mp4' or source.get('video_codec') != 'h264':
         return '智能模式目前支持 H.264 编码的 MP4；此素材请使用完整重编码'
     if source.get('pix_fmt') != 'yuv420p' or source.get('field_order') not in ('progressive','unknown',None):
@@ -70,7 +78,7 @@ def smart_render(source, kept, output):
         job=work/'job.json'
         job.write_text(json.dumps(dict(path=source['path'],kept=kept,output=str(raw))))
         with log.open('ab') as err:
-            process=subprocess.Popen([*SMART_COMMAND,str(job)],stdout=subprocess.PIPE,stderr=err,text=True)
+            process=subprocess.Popen([*SMART_COMMAND,str(job)],stdout=subprocess.PIPE,stderr=err,text=True,encoding='utf-8',errors='replace')
             def watch():
                 while not stop_watcher.wait(.1):
                     if cancel.is_set() and process.poll() is None:
@@ -109,7 +117,7 @@ def smart_render(source, kept, output):
             if cancel.is_set(): raise ValueError('已取消')
             execute(['-xerror','-ss',str(position),'-i',str(final),'-t','2','-map','0:v:0','-map','0:a:0?','-f','null','-'],2,96,3,log)
         if cancel.is_set(): raise ValueError('已取消')
-        os.link(final,output)
+        publish_output(final,output)
         stats=state.get('stats',{})
         state.update(progress=100,message=f'智能精确裁剪完成：复制约 {stats.get("copy_seconds",0):.1f} 秒，切口重编码约 {stats.get("recode_seconds",0):.1f} 秒，耗时 {time.monotonic()-started:.1f} 秒',output=str(output))
     except Exception as exc:
@@ -126,7 +134,7 @@ def smart_render(source, kept, output):
 def fast_plan(path, cuts):
     source=probe(path)
     duration=source['duration']; keep_ranges(duration,cuts)
-    r=subprocess.run([PROBE,'-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts_time,flags','-of','compact=p=0:nk=0',source['path']],capture_output=True,text=True)
+    r=subprocess.run([PROBE,'-v','error','-select_streams','v:0','-show_packets','-show_entries','packet=pts_time,flags','-of','compact=p=0:nk=0',source['path']],capture_output=True,text=True,encoding='utf-8',errors='replace')
     if r.returncode: raise ValueError('无法读取关键帧')
     keys=[]
     for line in r.stdout.splitlines():
@@ -165,7 +173,7 @@ def fast_render(plan, output):
         execute(['-y','-f','concat','-safe','0','-i',str(manifest),'-map','0:v:0','-map','0:a:0?','-c','copy','-movflags','+faststart',str(temp)],expected,75,24,log)
         if abs(probe(temp)['duration']-expected)>max(.5,len(selected)*.2): raise ValueError('无损输出时长异常，请改用精确裁剪')
         if cancel.is_set(): raise ValueError('已取消')
-        os.link(temp,output)
+        publish_output(temp,output)
         state.update(progress=100,message='快速无损导出完成',output=str(output))
     except Exception as e: state['message']=str(e)
     finally:
@@ -193,7 +201,7 @@ def keep_ranges(duration, cuts):
 def probe(path):
     p = Path(path).expanduser().resolve()
     if not p.is_file(): raise ValueError('文件不存在：' + str(p))
-    r = subprocess.run([PROBE, '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(p)], capture_output=True, text=True)
+    r = subprocess.run([PROBE, '-v', 'error', '-show_streams', '-show_format', '-of', 'json', str(p)], capture_output=True, text=True,encoding='utf-8',errors='replace')
     if r.returncode: raise ValueError('无法读取：' + p.name)
     d = json.loads(r.stdout)
     v = next((s for s in d['streams'] if s['codec_type'] == 'video'), None)
@@ -215,7 +223,7 @@ def output_bitrate(value, source):
 
 def execute(args, duration, base, fraction, log):
     with open(log, 'ab') as err:
-        p = subprocess.Popen([FF, '-hide_banner', '-nostdin', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1'] + args, stdout=subprocess.PIPE, stderr=err, text=True)
+        p = subprocess.Popen([FF, '-hide_banner', '-nostdin', '-loglevel', 'error', '-nostats', '-progress', 'pipe:1'] + args, stdout=subprocess.PIPE, stderr=err, text=True,encoding='utf-8',errors='replace')
         def stop():
             while p.poll() is None:
                 if cancel.wait(.2):
@@ -247,8 +255,7 @@ def render(cfg, items, output):
         parts=fps.split('/'); rate=float(parts[0])/(float(parts[1]) if len(parts)==2 else 1)
         if not 1 <= rate <= 120: raise ValueError('帧率须为 1–120')
         bitrate=output_bitrate(cfg['bitrate'],first)
-        codec=cfg['codec']
-        if codec not in ['h264_videotoolbox','hevc_videotoolbox','libx264']: raise ValueError('编码格式无效')
+        codec=encoders.select(FF,cfg['codec'],f'{w}x{h}',fps,bitrate)
         durations=[float(i['seconds']) if i['image'] else i['duration'] for i in items]
         if any(d<=0 or d>86400 for d in durations): raise ValueError('片段时长无效')
         total=sum(durations)
@@ -265,9 +272,9 @@ def render(cfg, items, output):
             if not item['audio'] or item['image']: args += ['-f','lavfi','-i','anullsrc=r=48000:cl=stereo']
             audio='1:a:0' if not item['audio'] or item['image'] else '0:a:0'
             vf=f'setpts=PTS-STARTPTS,scale={w}:{h}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps={fps},format=yuv420p'
-            args += ['-map','0:v:0','-map',audio,'-vf',vf,'-af','asetpts=PTS-STARTPTS,aresample=48000,apad','-t',str(duration),'-c:v',codec,'-b:v',bitrate,'-pix_fmt','yuv420p','-video_track_timescale','90000']
-            if codec=='libx264': args += ['-preset','veryfast']
-            args += ['-tag:v','hvc1' if codec=='hevc_videotoolbox' else 'avc1','-c:a','aac','-b:a','128k','-ar','48000','-ac','2',str(work/f'{n}.mp4')]
+            args += ['-map','0:v:0','-map',audio,'-vf',vf,'-af','asetpts=PTS-STARTPTS,aresample=48000,apad','-t',str(duration),'-c:v',codec,'-b:v',bitrate,'-pix_fmt',encoders.pixel_format(codec),'-video_track_timescale','90000']
+            if codec in ('libx264','libx265'): args += ['-preset','veryfast']
+            args += ['-tag:v','hvc1' if codec.startswith('hevc_') or codec=='libx265' else 'avc1','-c:a','aac','-b:a','128k','-ar','48000','-ac','2',str(work/f'{n}.mp4')]
             execute(args,duration,done/total*90,duration/total*90,log)
             done+=duration
         manifest=work/'list.txt'
@@ -279,7 +286,7 @@ def render(cfg, items, output):
         check=probe(temp)
         if abs(check['duration']-total)>max(2,len(items)*.15): raise ValueError('输出时长校验未通过，请尝试更换编码设置')
         # Hard link atomically refuses to overwrite an existing destination.
-        os.link(temp,output)
+        publish_output(temp,output)
         state.update(progress=100,message='合并完成',output=str(output))
     except Exception as e: state['message']=str(e)
     finally:
@@ -333,9 +340,16 @@ class Handler(BaseHTTPRequestHandler):
                 plans.clear(); plans[key]=plan
                 return self.send(dict(plan=key,cuts=plan['cuts'],kept=plan['kept']))
             if self.path=='/cancel': cancel.set(); return self.send({})
+            if self.path=='/encoders': return self.send(encoders.options(FF))
+            if self.path=='/pick' and os.name=='nt':
+                picker=ROOT/'windows'/'pick.ps1'
+                r=subprocess.run(['powershell.exe','-NoProfile','-STA','-Command',picker.read_text(encoding='utf-8')],
+                                 capture_output=True,encoding='utf-8',errors='replace')
+                if r.returncode: raise ValueError('无法打开文件选择窗口，请输入文件路径')
+                return self.send({'paths':r.stdout.splitlines()})
             if self.path=='/pick':
                 script='set chosen to choose file with prompt "选择图片或视频（可多选）" with multiple selections allowed\nset resultText to ""\nrepeat with f in chosen\nset resultText to resultText & POSIX path of f & linefeed\nend repeat\nreturn resultText'
-                r=subprocess.run(['osascript','-e',script],capture_output=True,text=True)
+                r=subprocess.run(['osascript','-e',script],capture_output=True,text=True,encoding='utf-8',errors='replace')
                 return self.send({'paths':r.stdout.strip().splitlines() if r.returncode==0 else []})
             if self.path=='/probe': return self.send({'items':[probe(p) for p in data['paths'] if p.strip()]})
             if self.path=='/preview':

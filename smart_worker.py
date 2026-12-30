@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 def emit(**event):
-    print(json.dumps(event, ensure_ascii=False), flush=True)
+    print(json.dumps(event, ensure_ascii=True), flush=True)
 
 
 def run(job):

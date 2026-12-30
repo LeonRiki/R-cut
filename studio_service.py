@@ -9,12 +9,16 @@ if __name__ == '__main__':
         smart_worker.run(json.loads(Path(sys.argv[2]).read_text()))
     else:
         import app
-        # The native launcher can stop the entire processing group on quit.
-        os.setpgid(0,0)
-        contents=Path(sys.executable).resolve().parents[2]
-        app.ROOT=contents/'Resources'
-        app.FF=str(contents/'Helpers/media/ffmpeg')
-        app.PROBE=str(contents/'Helpers/media/ffprobe')
+        if os.name == 'nt':
+            app.ROOT=Path(sys.executable).resolve().parents[1]
+            app.FF=str(app.ROOT/'ffmpeg.exe')
+            app.PROBE=str(app.ROOT/'ffprobe.exe')
+        else:
+            os.setpgid(0,0)
+            contents=Path(sys.executable).resolve().parents[2]
+            app.ROOT=contents/'Resources'
+            app.FF=str(contents/'Helpers/media/ffmpeg')
+            app.PROBE=str(contents/'Helpers/media/ffprobe')
         app.SMART_PYTHON=Path(sys.executable)
         app.SMART_COMMAND=[sys.executable,'--worker']
         server=app.ThreadingHTTPServer(('127.0.0.1',0),app.Handler)

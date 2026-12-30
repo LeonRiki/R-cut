@@ -1,0 +1,88 @@
+name: Build and release
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, windows-2022]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Set version
+        shell: bash
+        run: |
+          version=1.1.0
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+            version="${GITHUB_REF_NAME#v}"
+          fi
+          echo "RCUT_VERSION=$version" >> "$GITHUB_ENV"
+      - run: python install_smart.py
+      - run: python -m pip install pyinstaller pillow
+      - name: Package Mac and check mounted application
+        if: runner.os == 'macOS'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+        run: |
+          test "$(uname -m)" = arm64
+          command -v ffmpeg || brew install ffmpeg
+          python macos/package.py
+          image="发行包/R-cut-$RCUT_VERSION-mac-arm64.dmg"
+          hdiutil verify "$image"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/rcut" "$image"
+          trap 'hdiutil detach "$RUNNER_TEMP/rcut"' EXIT
+          python .github/smoke.py "$RUNNER_TEMP/rcut/接片剪片.app/Contents"
+          mkdir -p packages
+          cp "$image" packages/
+      - name: Package Windows and check installed application
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          if (!(Test-Path "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe")) { choco install innosetup -y }
+          ./windows/package.ps1 -Version $env:RCUT_VERSION
+          $dest = "$env:RUNNER_TEMP/rcut"
+          $installer = "dist/R-cut-$env:RCUT_VERSION-win-x64.exe"
+          $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
+          if ($p.ExitCode) { throw "Installer failed: $($p.ExitCode)" }
+          python .github/smoke.py $dest
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-Item -Type Directory packages
+          Copy-Item $installer packages/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installer-${{ runner.os }}
+          path: packages/*
+          if-no-files-found: error
+          retention-days: 7
+  release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+      - name: Publish both installers together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          mac="packages/R-cut-$version-mac-arm64.dmg"
+          win="packages/R-cut-$version-win-x64.exe"
+          test -s "$mac" && test -s "$win" || exit 1
+          gh release create "$GITHUB_REF_NAME" "$mac" "$win" --repo "$GITHUB_REPOSITORY" --verify-tag --title "R-cut $GITHUB_REF_NAME" --notes "Mac 版适用于 Apple Silicon、macOS 15 及以上。Windows 版适用于 Windows 10/11 x64，需 WebView2 Runtime。内置 FFmpeg 和智能裁剪组件，自动检测可用硬件编码。Mac 版未公证，Windows 版未签名。"

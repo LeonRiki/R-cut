@@ -14,20 +14,7 @@ if [ -z "$SMART_PYTHON" ]; then
   exit 1
 fi
 "$SMART_PYTHON" -m venv .smart-venv || exit 1
-.smart-venv/bin/python - <<'PY'
-import re
-import subprocess
-import sys
-from pathlib import Path
-
-blocks = re.findall(r'^```requirements\s*\n(.*?)^```\s*$', Path('README.md').read_text(), re.M | re.S)
-if len(blocks) != 1:
-    sys.exit('README.md 必须包含一个 requirements 依赖清单')
-requirements = [line.strip() for line in blocks[0].splitlines() if line.strip() and not line.lstrip().startswith('#')]
-if not requirements or any(not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*==[A-Za-z0-9][A-Za-z0-9.+_-]*', item) for item in requirements):
-    sys.exit('依赖清单格式无效，应为 包名==版本号')
-subprocess.run([sys.executable, '-m', 'pip', 'install', '--disable-pip-version-check', *requirements], check=True)
-PY
+.smart-venv/bin/python install_smart.py
 if [ "$?" -ne 0 ]; then
   echo '智能裁剪组件安装失败，请查看上方错误。'; read -r ignored; exit 1
 fi

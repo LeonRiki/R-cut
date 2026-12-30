@@ -2,6 +2,7 @@
 import os, plistlib, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
+version=os.environ.get('RCUT_VERSION','1.1.0')
 root=Path(__file__).resolve().parents[1]
 run=subprocess.check_call
 def capture(*args):
@@ -55,7 +56,7 @@ def build(stage,frozen):
                 dst=licenses/metadata.name/f.relative_to(metadata);dst.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(f,dst)
     run(['xcrun','clang','-arch','arm64','-mmacosx-version-min=15.0','-fobjc-arc','-framework','Cocoa','-framework','WebKit',str(root/'macos/Studio.m'),'-o',str(exe)])
     info=dict(CFBundleExecutable='Studio',CFBundleName='接片剪片',CFBundleIdentifier='local.video.merge.studio',
-              CFBundlePackageType='APPL',CFBundleIconFile='StudioIcon.icns',CFBundleVersion='2',CFBundleShortVersionString='1.0.1',LSMinimumSystemVersion='15.0',
+              CFBundlePackageType='APPL',CFBundleIconFile='StudioIcon.icns',CFBundleVersion=version,CFBundleShortVersionString=version,LSMinimumSystemVersion='15.0',
               NSPrincipalClass='NSApplication',CFBundleDevelopmentRegion='zh_CN',NSHighResolutionCapable=True,
               NSAppTransportSecurity={'NSAllowsLocalNetworking':True})
     (contents/'Info.plist').write_bytes(plistlib.dumps(info))
@@ -69,9 +70,9 @@ if __name__=='__main__':
         tmp=Path(t);stage=tmp/'install';stage.mkdir()
         if len(sys.argv)>1: frozen=Path(sys.argv[1])
         else:
-            run([sys.executable,'-m','PyInstaller','--onedir','--name','studio-service','--collect-all','av','--paths',str(root),'--distpath',str(tmp/'dist'),'--workpath',str(tmp/'build'),'--specpath',str(tmp),str(root/'mac_service.py')])
+            run([sys.executable,'-m','PyInstaller','--onedir','--name','studio-service','--collect-all','av','--paths',str(root),'--distpath',str(tmp/'dist'),'--workpath',str(tmp/'build'),'--specpath',str(tmp),str(root/'studio_service.py')])
             frozen=tmp/'dist/studio-service'
         build(stage,frozen)
-        out=root/'发行包/接片剪片-1.0.1-arm64.dmg';out.parent.mkdir(exist_ok=True)
+        out=root/f'发行包/R-cut-{version}-mac-arm64.dmg';out.parent.mkdir(exist_ok=True)
         run(['hdiutil','create','-volname','接片剪片','-srcfolder',str(stage),'-fs','HFS+','-format','UDZO',str(out)])
         print(out)
