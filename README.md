@@ -28,12 +28,9 @@
 
 ### 源码启动
 
-下载源码并完整解压后，双击对应启动脚本即可用默认浏览器打开。需要 Python 3.12 或 3.13，以及 PATH 中的 FFmpeg 和 ffprobe。建议使用带 libx264、libx265 的版本。首次使用智能裁剪时，安装脚本会联网创建独立的 `.smart-venv` 环境。
+Windows 10/11 x64 下载并完整解压源码后，双击 `win启动工具.bat`。脚本会检查 Python 3.12/3.13、FFmpeg、ffprobe 和智能裁剪组件。缺少组件时需要联网，下载内容放在项目目录的 `.rcut-runtime` 和 `.smart-venv`，组件齐全后可离线启动。保留整个文件夹，单独复制启动脚本无法运行。
 
-| 系统 | 启动 | 安装智能裁剪 |
-| --- | --- | --- |
-| macOS | `启动工具.command` | `安装智能裁剪.command` |
-| Windows（需 Python Launcher） | `win启动工具.bat` | `install-smart.bat` |
+macOS 需要 Python 3、FFmpeg 和 ffprobe。双击 `启动工具.command` 打开网页版。智能裁剪需要 Python 3.12 或 3.13，首次使用时运行 `安装智能裁剪.command`。
 
 源码启动期间请保持终端窗口打开。修改后台代码后需关闭旧启动窗口并重新启动，仅刷新页面不会更新后台。
 
