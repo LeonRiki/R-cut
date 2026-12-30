@@ -23,7 +23,7 @@ jobs:
       - name: Set version
         shell: bash
         run: |
-          version=1.1.0
+          version=1.1.1
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
             version="${GITHUB_REF_NAME#v}"
@@ -54,8 +54,15 @@ jobs:
           ./windows/package.ps1 -Version $env:RCUT_VERSION
           $dest = "$env:RUNNER_TEMP/rcut"
           $installer = "dist/R-cut-$env:RCUT_VERSION-win-x64.exe"
+          $bytes = (Get-Item $installer).Length
+          Write-Host "Windows installer bytes: $bytes"
+          if ($env:RCUT_VERSION -eq "1.1.1" -and $bytes -ge 208703244) { throw "No size reduction" }
           $p = Start-Process $installer -ArgumentList "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=`"$dest`"" -Wait -PassThru
           if ($p.ExitCode) { throw "Installer failed: $($p.ExitCode)" }
+          $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'R-cut 网页版.lnk'
+          if (!(Test-Path $link)) { throw 'Browser shortcut missing' }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+          if ($shortcut.Arguments -ne '--browser' -or $shortcut.TargetPath -ne (Join-Path $dest 'service\studio-service.exe')) { throw 'Invalid browser shortcut' }
           python .github/smoke.py $dest
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           New-Item -Type Directory packages

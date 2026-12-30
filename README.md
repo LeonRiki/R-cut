@@ -24,6 +24,8 @@
 | macOS 15 及以上，Apple Silicon | 打开 DMG，将「接片剪片」拖入应用程序。使用 WKWebView，应用采用临时签名，未公证。 |
 | Windows 10/11 x64 | 运行 EXE，按提示安装。需要 .NET Framework 4.8 和 [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/)。安装程序未签名。 |
 
+Windows 安装后可从开始菜单选择「R-cut」打开独立窗口，或选择「R-cut 网页版」用默认浏览器打开。网页版运行期间请保留服务窗口，使用完毕后关闭该窗口。
+
 关闭应用会停止本地处理服务，请等待导出完成再退出。
 
 ### 源码启动
@@ -106,6 +108,8 @@
 推送 `v主版本.次版本.修订号` 标签后，GitHub Actions 并行构建 Mac ARM64 和 Windows x64 安装包。流程会挂载 DMG、静默安装 EXE，分别验证包内服务、接片、完整重编码、智能裁剪和成片解码。两端通过后发布至同一个 Release。手动运行分支工作流仅生成构建产物。
 
 本地打包前先安装智能裁剪依赖和 PyInstaller。Mac 使用 Xcode Command Line Tools 和 Homebrew FFmpeg，在项目根目录运行 `.smart-venv/bin/python macos/package.py`。Windows 在已激活的虚拟环境中使用 PowerShell 7 运行 `./windows/package.ps1`，需要 Pillow、NuGet、7-Zip、.NET Framework 和 Inno Setup 6。
+
+Windows 安装包内的 FFmpeg 和 ffprobe 共用一套动态库。构建时校验下载包的 SHA-256，安装后检查 NVIDIA、Intel、AMD 的 H.264 和 H.265 编码器是否齐全。实际硬件支持由应用在本机试编码确认。
 
 ## 第三方依赖与许可
 

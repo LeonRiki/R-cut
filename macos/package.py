@@ -2,7 +2,7 @@
 import os, plistlib, re, shutil, subprocess, sys, tempfile
 from pathlib import Path
 
-version=os.environ.get('RCUT_VERSION','1.1.0')
+version=os.environ.get('RCUT_VERSION','1.1.1')
 root=Path(__file__).resolve().parents[1]
 run=subprocess.check_call
 def capture(*args):

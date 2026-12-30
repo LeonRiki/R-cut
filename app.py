@@ -6,7 +6,7 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '1.1.0'
+VERSION = '1.1.1'
 SMART_PYTHON = ROOT / '.smart-venv' / ('Scripts/python.exe' if os.name=='nt' else 'bin/python')
 SMART_COMMAND = [str(SMART_PYTHON), '-u', str(ROOT/'smart_worker.py')]
 TOKEN = secrets.token_urlsafe(24)
